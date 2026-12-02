@@ -24,6 +24,13 @@
   .box img { width: 96px; height: 96px; border-radius: 12px; }
   .box h1 { font-size: 22px; margin: 16px 0 6px; }
   .box a { display: inline-block; margin-top: 16px; background: #178148; color: #fff; text-decoration: none; padding: 14px 28px; border-radius: 10px; font-weight: bold; font-size: 17px; }
+  #scan { position: fixed; inset: 0; z-index: 10; background: #000; display: none; flex-direction: column; font-family: Arial, sans-serif; color: #fff; }
+  #scan.open { display: flex; }
+  #scan video { flex: 1; min-height: 0; width: 100%; object-fit: cover; }
+  #scan .frame { position: absolute; left: 50%; top: 42%; width: 62vmin; height: 62vmin; transform: translate(-50%, -50%); border: 3px solid #22c55e; border-radius: 14px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35); pointer-events: none; }
+  #scan .bar { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); background: #0f2a5f; text-align: center; }
+  #scan .msg { font-size: 16px; margin-bottom: 10px; }
+  #scan button { width: 100%; padding: 14px; border: 0; border-radius: 10px; background: #fff; color: #0f2a5f; font-size: 17px; font-weight: bold; }
 </style>
 </head>
 <body>
@@ -49,6 +56,68 @@
       fr.allow = 'camera; microphone; clipboard-read; clipboard-write; fullscreen';
       fr.src = EXEC + location.search;
       document.body.appendChild(fr);
+      // ── lot QR scan (2026-12-02): the camera cannot open inside Google's app frame, so the app asks this page to scan
+      // (vi-scan-open → vi-scan-ok at once, then vi-scan-result {text} or vi-scan-cancel).
+      var scan = { el: null, stream: null, timer: 0, src: null, org: '', det: null, jsqr: null };
+      function scanUi() {
+        if (scan.el) return scan.el;
+        var d = document.createElement('div'); d.id = 'scan';
+        d.innerHTML = '<video playsinline muted></video><div class="frame"></div><div class="bar"><div class="msg">Opening the camera…</div><button type="button">Cancel</button></div>';
+        d.querySelector('button').onclick = function () { scanEnd(null); };
+        document.body.appendChild(d); scan.el = d; return d;
+      }
+      function scanMsg(t) { scanUi().querySelector('.msg').textContent = t; }
+      function loadJsQr() {
+        if (!scan.jsqr) scan.jsqr = new Promise(function (res, rej) {
+          if (window.jsQR) return res(window.jsQR);
+          var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+          sc.onload = function () { res(window.jsQR); }; sc.onerror = function () { scan.jsqr = null; rej(new Error('QR reader could not load')); };
+          document.head.appendChild(sc);
+        });
+        return scan.jsqr;
+      }
+      var cv = document.createElement('canvas');
+      function readFrame(v) {
+        if ('BarcodeDetector' in window) {
+          try { if (!scan.det) scan.det = new BarcodeDetector({ formats: ['qr_code', 'data_matrix', 'code_128', 'code_39'] }); } catch (e) { scan.det = false; }
+          if (scan.det) return scan.det.detect(v).then(function (r) { return r.length ? r[0].rawValue : ''; }, function () { return ''; });
+        }
+        return loadJsQr().then(function (jsQR) {
+          var w = v.videoWidth, h = v.videoHeight; if (!w || !h) return '';
+          var k = Math.min(1, 800 / Math.max(w, h)); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+          var ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.drawImage(v, 0, 0, cv.width, cv.height);
+          var img = ctx.getImageData(0, 0, cv.width, cv.height), c = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+          return c ? c.data : '';
+        });
+      }
+      function scanStart(src, org) {
+        if (scan.stream) scanEnd(null);
+        scan.src = src; scan.org = org;
+        var d = scanUi(), v = d.querySelector('video'); d.classList.add('open'); scanMsg('Opening the camera…');
+        loadJsQr().catch(function () {});
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(function (st) {
+          if (!d.classList.contains('open')) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
+          scan.stream = st; v.srcObject = st; return v.play().then(function () {
+            scanMsg('Point the camera at the lot QR');
+            (function tick() {
+              if (!scan.stream) return;
+              readFrame(v).then(function (txt) { if (txt) scanEnd(txt); else scan.timer = setTimeout(tick, 200); },
+                function (e) { scanMsg(e.message); scan.timer = setTimeout(tick, 1000); });
+            })();
+          });
+        }).catch(function (e) {
+          scanMsg('Camera blocked: allow the camera for this site in the browser settings, then try again.');
+        });
+      }
+      function scanEnd(txt) {
+        clearTimeout(scan.timer);
+        if (scan.stream) scan.stream.getTracks().forEach(function (t) { t.stop(); });
+        scan.stream = null;
+        if (scan.el) { scan.el.classList.remove('open'); scan.el.querySelector('video').srcObject = null; }
+        if (scan.src) try { scan.src.postMessage(txt ? { type: 'vi-scan-result', text: String(txt) } : { type: 'vi-scan-cancel' }, scan.org); } catch (e) {}
+        scan.src = null;
+        if (txt && navigator.vibrate) navigator.vibrate(80);
+      }
       var draftDb = null;
       function draftTx(mode, fn) {
         if (!draftDb) draftDb = new Promise(function (res, rej) {
@@ -74,6 +143,9 @@
           } else if (e.data.type === 'vi-draft-set' && /^vi_draft_[^<>]{0,60}$/.test(e.data.key || '')) {
             // unsaved inspection (2026-12-02): a copy kept here so it survives the app closing on iPhones
             draftTx('readwrite', function (st) { return e.data.draft ? st.put(e.data.draft, e.data.key) : st.delete(e.data.key); });
+          } else if (e.data.type === 'vi-scan-open') {
+            e.source.postMessage({ type: 'vi-scan-ok' }, e.origin);
+            scanStart(e.source, e.origin);
           } else if (e.data.type === 'vi-draft-get' && /^vi_draft_[^<>]{0,60}$/.test(e.data.key || '')) {
             var src = e.source, org = e.origin, key = e.data.key;
             draftTx('readonly', function (st) { return st.get(key); }).then(function (d) {
