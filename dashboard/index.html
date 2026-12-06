@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JCY Casting – Visual &amp; ROCF Dashboard</title>
+<link rel="icon" href="https://casting-jcy.github.io/caster-status/icon.png">
+<meta name="robots" content="noindex, nofollow">
+<style>
+  /* same look as the Test Cut dashboard (user 2026-12-06: "similar dashboard for test cut") */
+  :root {
+    --bg: #f2f4f7; --card: #ffffff; --ink: #1d2733; --muted: #667085; --line: #e3e7ee;
+    --brand: #1f3b5c; --ok: #15803d; --ok-bg: #dcfce7; --ng: #c81e1e; --ng-bg: #fde8e8;
+    --warn: #b45309; --warn-bg: #fff4d6; --sel: #1f6feb; --sel-bg: #e7f0ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 14px 16px 40px; }
+  header.top { background: var(--brand); color: #fff; }
+  header.top .wrap { padding-top: 12px; padding-bottom: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  header.top img { width: 34px; height: 34px; border-radius: 8px; background: #fff; }
+  header.top h1 { font-size: 18px; margin: 0; flex: 1 1 auto; }
+  header.top h1 small { display: block; font-weight: 400; font-size: 12px; opacity: .8; }
+  header.top a.log { color: #fff; border: 1px solid rgba(255,255,255,.6); border-radius: 8px; padding: 7px 12px; text-decoration: none; font-weight: 600; white-space: nowrap; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .cdot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: baseline; flex: none; }
+  .chip { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 13px; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; }
+  .chip.on { border-color: var(--sel); background: var(--sel-bg); color: var(--sel); }
+  select, input { font: inherit; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+  .period { color: var(--muted); font-size: 13px; margin: -4px 0 12px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--card); border-radius: 12px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(16,24,40,.08); }
+  .kpi .l { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+  .kpi .v { font-size: 24px; font-weight: 800; margin-top: 2px; }
+  .kpi .s { font-size: 12px; color: var(--muted); }
+  .kpi.bad .v { color: var(--ng); } .kpi.good .v { color: var(--ok); } .kpi.warn .v { color: var(--warn); }
+  .tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--line); margin-bottom: 14px; overflow-x: auto; }
+  .tab { background: none; border: 0; padding: 10px 14px; font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; white-space: nowrap; }
+  .tab.on { color: var(--brand); border-bottom-color: var(--brand); }
+  .card { background: var(--card); border-radius: 12px; padding: 14px; box-shadow: 0 1px 2px rgba(16,24,40,.08); margin-bottom: 14px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; color: var(--brand); }
+  .card h2 small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-bottom: 14px; }
+  .grid .card { margin-bottom: 0; }
+  .tw { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th { background: var(--brand); color: #fff; text-align: left; padding: 7px 8px; font-size: 12px; white-space: nowrap; }
+  th.sort { cursor: pointer; } th.sort:after { content: ' ⇅'; opacity: .5; }
+  td { border-bottom: 1px solid var(--line); padding: 7px 8px; font-size: 13px; vertical-align: top; }
+  tr:hover td { background: #fafbfc; }
+  td.n, th.n { text-align: right; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .tag.OK { color: var(--ok); background: var(--ok-bg); } .tag.NG { color: var(--ng); background: var(--ng-bg); }
+  .tag.open { color: #92400e; background: #fef3c7; } .tag.ip { color: #1d4ed8; background: #e0ecff; } .tag.ms { color: #9a4a00; background: #fde7c7; }
+  .tag.st-Signed { color: var(--ok); background: var(--ok-bg); } .tag.st-Reprint { color: var(--ng); background: var(--ng-bg); }
+  .tag.st-Waiting-scan { color: #92400e; background: #fef3c7; } .tag.st-Not-printed { color: #1d4ed8; background: #e0ecff; }
+  .ng { color: var(--ng); font-weight: 700; } .muted { color: var(--muted); }
+  .btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 5px 10px; font: inherit; font-weight: 600; cursor: pointer; color: var(--brand); }
+  .bar { display: grid; grid-template-columns: minmax(90px, 160px) 1fr 100px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
+  .bar .lb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar .t { height: 14px; background: #eef1f5; border-radius: 7px; overflow: hidden; }
+  .bar .f { height: 100%; border-radius: 7px; }
+  .bar .n { text-align: right; white-space: nowrap; }
+  .cols { display: flex; align-items: flex-end; gap: 4px; height: 160px; border-bottom: 1px solid var(--line); padding-top: 18px; }
+  .cols .c { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; height: 100%; }
+  .cols .c .b { width: 70%; max-width: 34px; background: var(--ng); border-radius: 4px 4px 0 0; min-height: 1px; }
+  .cols .c .p { font-size: 10px; color: var(--muted); }
+  .xl { display: flex; gap: 4px; font-size: 10px; color: var(--muted); }
+  .xl span { flex: 1; text-align: center; overflow: hidden; white-space: nowrap; }
+  .mcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .mc { background: var(--card); border-radius: 12px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(16,24,40,.08); border-left: 5px solid var(--ok); }
+  .mc.bad { border-left-color: var(--ng); }
+  .mc .h { display: flex; justify-content: space-between; align-items: baseline; }
+  .mc .h b { font-size: 17px; } .mc .y { font-size: 20px; font-weight: 800; }
+  .mc .s { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+  .msg { text-align: center; padding: 60px 16px; color: var(--muted); font-size: 15px; }
+  .msg.err { color: var(--ng); }
+  .hidden { display: none !important; }
+  @media (max-width: 600px) { .bar { grid-template-columns: 90px 1fr 80px; } .kpi .v { font-size: 20px; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img src="https://casting-jcy.github.io/caster-status/icon.png" alt="JCY">
+  <h1>JCY Casting – Visual Inspection &amp; ROCF Dashboard<small id="sub">Read-only</small></h1>
+  <a class="log" href="https://casting-jcy.github.io/visual/" target="_blank" rel="noopener">Open the app</a>
+</div></header>
+
+<div class="wrap">
+  <div id="msg" class="msg">Loading dashboard…</div>
+  <div id="main" class="hidden">
+    <div class="filters"><b class="muted" style="font-size:13px">Commodity</b><span id="fCom"></span></div>
+    <div class="filters"><b class="muted" style="font-size:13px">Period</b><span id="presets"></span>
+      <label class="muted" style="font-size:13px">Date <input type="date" id="fDate"></label></div>
+    <div class="period" id="period"></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="tabs" id="tabs"></div>
+    <div id="tabBody"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Data comes from the Visual app web app without Google sign-in cookies (works with several Google accounts, like Test Cut)
+const API = 'https://script.google.com/macros/s/AKfycbzyodfv3HJEWHeStTAy5YLGVHEira9udJYnDIe9pfxqWaDpwxkaymRZTFnFZN3k70s6/exec';
+const IN_GAS = typeof google !== 'undefined' && google.script && google.script.url;
+async function getData(q) {
+  const r = await fetch(API + '?' + new URLSearchParams({ api: 'vdash', k: D.key, com: q.com, from: q.from, to: q.to }).toString(), { credentials: 'omit', redirect: 'follow' });
+  if (!r.ok) throw new Error('Server error (' + r.status + '). Please try again.');
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'Request failed');
+  return JSON.parse(j.text);
+}
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fmtD = ymd => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || ''); return m ? m[3] + '-' + MON[+m[2] - 1] + '-' + m[1] : (ymd || ''); };
+const addDays = (ymd, n) => { const d = new Date(ymd + 'T00:00:00'); d.setDate(d.getDate() + n);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const nat = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
+const pct = (n, d) => d ? (Math.round(n / d * 1000) / 10).toFixed(1) + '%' : '–';
+const uniq = a => a.filter((v, i) => v !== '' && v != null && a.indexOf(v) === i);
+// "Cold Flow x2, Blow Hole" → { 'Cold Flow': 2, 'Blow Hole': 1 }
+function defCounts(s, into) {
+  into = into || {};
+  String(s || '').split(/,\s+/).map(x => x.trim()).filter(Boolean).forEach(x => {
+    const m = /^(.*?) x(\d+)$/.exec(x); const name = m ? m[1] : x, n = m ? Number(m[2]) : 1;
+    into[name] = (into[name] || 0) + n;
+  });
+  return into;
+}
+const COM_COLORS = ['#257de0', '#00b894', '#f2a600', '#ee7fac', '#7c5cff', '#0891b2'];
+const comColor = c => { const i = D.data.commodities.indexOf(c); return i < 0 ? '#98a2b3' : COM_COLORS[i % COM_COLORS.length]; };
+const cdot = c => D.com === 'All' && c ? '<i class="cdot" style="background:' + comColor(c) + '" title="' + esc(c) + '"></i>' : '';
+
+// ───────── state ─────────
+const D = { key: '', com: 'All', preset: '7d', date: '', from: '', to: '', data: null, tab: 'logs', memo: {},
+  f: { q: '', result: 'All', type: 'All', code: 'All', mc: 'All', shift: 'All', state: 'All' }, limit: 100 };
+const PRESETS = [['t', 'Today'], ['y', 'Yesterday'], ['7d', '7 days'], ['1m', '1 month'], ['6m', '6 months']];
+let loadNo = 0;
+
+function start(p) {
+  D.key = p.k || '';
+  if (p.com) D.com = p.com;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(p.date || '')) { D.preset = 'date'; D.date = p.date; }
+  if (!D.key) return showMsg('This dashboard link is incomplete. Open it from the app: ⚙️ → 📊 Dashboard.', true);
+  load();
+}
+if (IN_GAS) google.script.url.getLocation(loc => start(loc.parameter || {}));
+else start(Object.fromEntries(new URLSearchParams(location.search)));
+
+function showMsg(t, err) { $('msg').textContent = t; $('msg').className = 'msg' + (err ? ' err' : ''); $('main').classList.add('hidden'); }
+function rangeFor(today) {
+  if (D.preset === 'date' && D.date) return [D.date, D.date];
+  if (D.preset === 't') return [today, today];
+  if (D.preset === 'y') return [addDays(today, -1), addDays(today, -1)];
+  if (D.preset === '1m') return [addDays(today, -29), today];
+  if (D.preset === '6m') return [addDays(today, -182), today];
+  return [addDays(today, -6), today];
+}
+async function load() {
+  const my = ++loadNo;
+  const n = new Date(), local = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+  [D.from, D.to] = rangeFor(D.data ? D.data.today : local);
+  if (D.data) $('period').textContent = 'Loading…'; else showMsg('Loading dashboard…');
+  try {
+    const ck = D.com + '|' + D.from + '|' + D.to, hit = D.memo[ck];
+    let d = hit && Date.now() - hit.at < 120000 ? hit.d : null;
+    if (!d) {
+      d = await getData({ com: D.com, from: D.from, to: D.to });
+      d.records = d.rows.map(a => { const o = {}; d.fields.forEach((f, i) => { o[f] = a[i]; }); return o; });
+      d.forms = d.rocf.map(a => { const o = {}; d.rfields.forEach((f, i) => { o[f] = a[i]; }); return o; });
+      D.memo[ck] = { at: Date.now(), d: d };
+    }
+    if (my !== loadNo) return;
+    D.data = d; D.com = d.commodity; D.limit = 100;
+    $('msg').className = 'msg hidden'; $('main').classList.remove('hidden');
+    render();
+  } catch (e) { if (my === loadNo) showMsg((e && e.message) || String(e), true); }
+}
+
+// ───────── render ─────────
+function render() {
+  const d = D.data;
+  $('fCom').innerHTML = ['All'].concat(d.commodities).map(c => '<button class="chip' + (c === D.com ? ' on' : '') + '" data-c="' + esc(c) + '">' + (c === 'All' ? '' : cdot(c)) + esc(c) + '</button>').join(' ');
+  $('fCom').querySelectorAll('.chip').forEach(b => b.onclick = () => { if (b.dataset.c === D.com) return; D.com = b.dataset.c; resetF(); load(); });
+  $('sub').textContent = (D.com === 'All' ? 'All commodities' : D.com) + ' · read-only · updated ' + d.at;
+  $('presets').innerHTML = PRESETS.map(([k, l]) => '<button class="chip' + (D.preset === k ? ' on' : '') + '" data-p="' + k + '">' + l + '</button>').join(' ');
+  $('presets').querySelectorAll('.chip').forEach(b => b.onclick = () => { D.preset = b.dataset.p; resetF(); load(); });
+  $('fDate').value = D.preset === 'date' ? D.date : ''; $('fDate').max = d.today;
+  $('fDate').onchange = e => { if (!e.target.value) return; D.preset = 'date'; D.date = e.target.value; resetF(); load(); };
+  $('period').textContent = 'Inspection date ' + (d.from === d.to ? fmtD(d.from) : fmtD(d.from) + ' to ' + fmtD(d.to)) +
+    ' · Day 08:00–20:00 + Night 20:00–08:00 · ' + d.records.length + ' lot(s) · ' + d.forms.length + ' ROCF';
+
+  const ip = d.records.filter(r => r.type !== 'Mould Setup'), ms = d.records.filter(r => r.type === 'Mould Setup');
+  const ng = ip.filter(r => r.result === 'NG').length, ok = ip.filter(r => r.result === 'OK').length;
+  const marks = ip.reduce((a, r) => a + (Number(r.total) || 0), 0), msNg = ms.filter(r => r.result === 'NG').length;
+  const rWait = d.forms.filter(f => f.state !== 'Signed').length, rQty = d.forms.reduce((a, f) => a + (Number(f.qty) || 0), 0);
+  const k = (l, v, sub, cls) => '<div class="kpi ' + (cls || '') + '"><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="s">' + sub + '</div></div>';
+  $('kpis').innerHTML =
+    k('Lots inspected', ip.length, ip.reduce((a, r) => a + (Number(r.checks) || 0), 0) + ' check(s) · In-Process') +
+    k('OK lots', ok, pct(ok, ip.length) + ' of lots', 'good') +
+    k('NG lots', ng, pct(ng, ip.length) + ' NG rate', ng ? 'bad' : '') +
+    k('Defect marks', marks, 'on In-Process lots', marks ? 'bad' : '') +
+    k('Mould Setup', ms.length, msNg + ' NG' + (d.bypass.length ? ' · ' + d.bypass.length + ' bypassed' : ''), msNg ? 'warn' : '') +
+    k('ROCF issued', d.forms.length, (rQty ? rQty + ' pcs to rework' : 'rework forms')) +
+    k('ROCF not signed', rWait, 'of ' + d.forms.length + ' ROCF', rWait ? 'warn' : 'good');
+
+  const tabs = [['logs', 'Inspection Logs (' + d.records.length + ')'], ['ana', 'Defect & Cavity Analytics'], ['mc', 'Machine Summary'], ['rocf', 'ROCF (' + d.forms.length + ')']];
+  $('tabs').innerHTML = tabs.map(([t, l]) => '<button class="tab' + (D.tab === t ? ' on' : '') + '" data-t="' + t + '">' + esc(l) + '</button>').join('');
+  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { D.tab = b.dataset.t; render(); });
+  const none = '<div class="card empty">No Visual inspections in this period.</div>';
+  $('tabBody').innerHTML = D.tab === 'rocf' ? rocfHtml() : !d.records.length ? none : D.tab === 'logs' ? logsHtml() : D.tab === 'ana' ? anaHtml() : mcHtml();
+  wire();
+}
+function resetF() { D.f = { q: '', result: 'All', type: 'All', code: 'All', mc: 'All', shift: 'All', state: 'All' }; D.limit = 100; }
+function wire() {
+  document.querySelectorAll('[data-f]').forEach(el => {
+    el.oninput = el.onchange = () => { D.f[el.dataset.f] = el.value; D.limit = 100; const pos = el.selectionStart; render();
+      const again = document.querySelector('[data-f="' + el.dataset.f + '"]'); if (again && again.tagName === 'INPUT') { again.focus(); try { again.setSelectionRange(pos, pos); } catch (e) {} } };
+  });
+  const more = $('more'); if (more) more.onclick = () => { D.limit += 100; render(); };
+}
+const sel = (f, label, vals) => '<select data-f="' + f + '"><option value="All">' + label + '</option>' +
+  vals.map(v => '<option' + (v === D.f[f] ? ' selected' : '') + '>' + esc(v) + '</option>').join('') + '</select>';
+const typeTag = r => r.type === 'Mould Setup' ? '<span class="tag ms">Mould Setup' + (r.setupNo ? ' ' + esc(r.setupNo) : '') + '</span>' : '<span class="tag ip">In-Process</span>';
+const resTag = r => '<span class="tag ' + esc(r.result) + '">' + esc(r.result || '–') + '</span>' + (r.uai ? ' <span class="tag open">UAI</span>' : '');
+const bar = (label, val, max, txt, color) => '<div class="bar"><span class="lb" title="' + esc(label) + '">' + esc(label) + '</span><div class="t"><div class="f" style="width:' +
+  (max ? Math.max(2, val / max * 100) : 0) + '%;background:' + (color || 'var(--ng)') + '"></div></div><span class="n">' + txt + '</span></div>';
+
+// ───────── tab 1: inspection logs ─────────
+function logsHtml() {
+  const recs = D.data.records, f = D.f, q = f.q.trim().toLowerCase();
+  const list = recs.filter(r => (f.result === 'All' || r.result === f.result) && (f.type === 'All' || r.type === f.type) &&
+    (f.code === 'All' || r.code === f.code) && (f.mc === 'All' || r.machine === f.mc) && (f.shift === 'All' || r.shift === f.shift) &&
+    (!q || [r.lot, r.code, r.machine, r.cavity, r.inspector, r.defects, r.rocfNo].join(' ').toLowerCase().indexOf(q) >= 0))
+    .sort((a, b) => nat(b.date, a.date) || nat(b.shift, a.shift) || nat(a.machine, b.machine) || nat(a.cavity, b.cavity));
+  const rows = list.slice(0, D.limit).map(r => '<tr><td>' + cdot(r.commodity) + esc(fmtD(r.date)) + '</td><td>' + esc(r.shift) + '</td><td>' + esc(r.machine) + '</td><td>' + esc(r.code) +
+    '</td><td>' + esc(r.cavity) + '</td><td>' + esc(r.lot) + '</td><td>' + typeTag(r) + '</td><td class="n">' + esc(r.checks) + (r.lotStatus === 'Open' ? ' <span class="tag open">open</span>' : '') +
+    '</td><td>' + resTag(r) + '</td><td class="n">' + (Number(r.total) || 0) + '</td><td>' + esc(r.defects || '') + '</td><td>' + esc(r.inspector) + '</td><td>' + esc(r.rocfNo || '') + '</td></tr>').join('');
+  return '<div class="card"><div class="filters">' +
+    '<input data-f="q" placeholder="Search lot, model, MC, cavity, defect, inspector…" style="flex:1 1 220px" value="' + esc(f.q) + '">' +
+    sel('result', 'All results', ['OK', 'NG']) + sel('type', 'All types', ['In-Process', 'Mould Setup']) +
+    sel('code', 'All models', uniq(recs.map(r => r.code)).sort(nat)) + sel('mc', 'All machines', uniq(recs.map(r => r.machine)).sort(nat)) +
+    sel('shift', 'All shifts', uniq(recs.map(r => r.shift)).sort()) + '</div>' +
+    '<div class="muted" style="font-size:12px;margin-bottom:6px">' + list.length + ' lot(s)</div>' +
+    '<div class="tw"><table><tr><th>Date</th><th>Shift</th><th>MC</th><th>Model</th><th>Cavity</th><th>Lot</th><th>Type</th><th class="n">Checks</th><th>Result</th><th class="n">Marks</th><th>Defects</th><th>Inspector</th><th>ROCF</th></tr>' +
+    (rows || '<tr><td colspan="13" class="muted">No lots match.</td></tr>') + '</table></div>' +
+    (list.length > D.limit ? '<div style="text-align:center;margin-top:10px"><button class="btn" id="more">Show more (' + (list.length - D.limit) + ')</button></div>' : '') + '</div>';
+}
+
+// ───────── tab 2: defect & cavity analytics (In-Process lots) ─────────
+function anaHtml() {
+  const ip = D.data.records.filter(r => r.type !== 'Mould Setup');
+  if (!ip.length) return '<div class="card empty">No In-Process lots in this period.</div>';
+  const defs = {}; ip.forEach(r => defCounts(r.defects, defs));
+  const top = Object.keys(defs).sort((a, b) => defs[b] - defs[a]), totalD = top.reduce((a, k) => a + defs[k], 0);
+  let cum = 0;
+  const pareto = top.slice(0, 15).map(k => { cum += defs[k]; return bar(k, defs[k], defs[top[0]], defs[k] + ' · ' + pct(cum, totalD) + ' cum'); }).join('');
+  // NG rate by model
+  const by = (key) => { const g = {}; ip.forEach(r => { const x = g[r[key]] = g[r[key]] || { n: 0, ng: 0, com: r.commodity }; x.n++; if (r.result === 'NG') x.ng++; }); return g; };
+  const bm = by('code'), models = Object.keys(bm).sort((a, b) => bm[b].ng / bm[b].n - bm[a].ng / bm[a].n || nat(a, b));
+  const byModel = models.map(m => bar(m, bm[m].ng, Math.max(...models.map(x => bm[x].ng)) || 1, bm[m].ng + '/' + bm[m].n + ' · ' + pct(bm[m].ng, bm[m].n))).join('');
+  // daily NG % trend
+  let trend = '';
+  if (D.data.from !== D.data.to) {
+    const days = []; for (let x = D.data.from; x <= D.data.to; x = addDays(x, 1)) days.push(x);
+    const dd = days.map(x => { const l = ip.filter(r => r.date === x); return { x, n: l.length, ng: l.filter(r => r.result === 'NG').length }; });
+    const show = dd.length > 45 ? dd.filter(z => z.n) : dd;
+    trend = '<div class="card"><h2>Daily NG lot % <small>NG lots ÷ lots inspected, per inspection date</small></h2><div class="cols">' +
+      show.map(z => '<div class="c" title="' + esc(fmtD(z.x)) + ': ' + z.ng + '/' + z.n + '"><span class="p">' + (z.n ? pct(z.ng, z.n) : '') + '</span><div class="b" style="height:' +
+        (z.n ? Math.max(1, z.ng / z.n * 100) : 0) + '%"></div></div>').join('') + '</div><div class="xl">' +
+      show.map(z => '<span>' + esc(z.x.slice(8) + '/' + z.x.slice(5, 7)) + '</span>').join('') + '</div></div>';
+  }
+  // cavity performance
+  const cav = {}; ip.forEach(r => { const key = r.code + '|' + r.cavity; const x = cav[key] = cav[key] || { code: r.code, cav: r.cavity, com: r.commodity, n: 0, ng: 0, marks: 0, d: {} };
+    x.n++; if (r.result === 'NG') x.ng++; x.marks += Number(r.total) || 0; defCounts(r.defects, x.d); });
+  const cl = Object.values(cav).sort((a, b) => b.ng / b.n - a.ng / a.n || b.marks - a.marks || nat(a.code, b.code) || nat(a.cav, b.cav));
+  const cavT = '<div class="card"><h2>Cavity performance <small>worst first</small></h2><div class="tw"><table><tr><th>Model</th><th>Cavity</th><th class="n">Lots</th><th class="n">NG</th><th class="n">NG %</th><th class="n">Marks</th><th>Top defects</th></tr>' +
+    cl.map(x => { const t = Object.keys(x.d).sort((a, b) => x.d[b] - x.d[a]).slice(0, 3).map(k => k + ' (' + x.d[k] + ')').join(', ');
+      return '<tr><td>' + cdot(x.com) + esc(x.code) + '</td><td>' + esc(x.cav) + '</td><td class="n">' + x.n + '</td><td class="n' + (x.ng ? ' ng' : '') + '">' + x.ng +
+        '</td><td class="n">' + pct(x.ng, x.n) + '</td><td class="n">' + x.marks + '</td><td>' + esc(t) + '</td></tr>'; }).join('') + '</table></div></div>';
+  return trend + '<div class="grid"><div class="card"><h2>Top defects <small>marks on In-Process lots (Pareto)</small></h2>' +
+    (pareto || '<div class="muted">No defects in this period.</div>') + '</div>' +
+    '<div class="card"><h2>NG lots by model <small>NG ÷ lots</small></h2>' + byModel + '</div></div>' + cavT;
+}
+
+// ───────── tab 3: machine summary ─────────
+function mcHtml() {
+  const recs = D.data.records, g = {};
+  recs.forEach(r => { const x = g[r.machine] = g[r.machine] || { n: 0, ng: 0, ms: 0, msNg: 0, marks: 0, d: {}, models: {} };
+    if (r.type === 'Mould Setup') { x.ms++; if (r.result === 'NG') x.msNg++; return; }
+    x.n++; if (r.result === 'NG') x.ng++; x.marks += Number(r.total) || 0; defCounts(r.defects, x.d); x.models[r.code + ' ' + r.cavity] = 1; });
+  const mcs = Object.keys(g).sort(nat);
+  const cards = mcs.map(m => { const x = g[m], t = Object.keys(x.d).sort((a, b) => x.d[b] - x.d[a]).slice(0, 2).map(k => k + ' (' + x.d[k] + ')').join(', ');
+    return '<div class="mc' + (x.ng || x.msNg ? ' bad' : '') + '"><div class="h"><b>' + esc(m) + '</b><span class="y' + (x.ng ? ' ng' : '') + '">' + pct(x.ng, x.n) + '</span></div>' +
+      '<div class="s">' + x.n + ' lot(s) · ' + x.ng + ' NG · ' + x.marks + ' mark(s)</div>' +
+      (x.ms ? '<div class="s">Mould Setup: ' + x.ms + (x.msNg ? ' · <span class="ng">' + x.msNg + ' NG</span>' : ' · all OK') + '</div>' : '') +
+      '<div class="s">' + esc(Object.keys(x.models).sort(nat).join(' · ')) + '</div>' + (t ? '<div class="s">Top: ' + esc(t) + '</div>' : '') + '</div>'; }).join('');
+  const bp = D.data.bypass;
+  const bpT = bp.length ? '<div class="card"><h2>In-Process saved after an NG Mould Setup <small>bypass while the rules are not final</small></h2><div class="tw"><table><tr><th>Date</th><th>By</th><th>Details</th></tr>' +
+    bp.map(b => '<tr><td>' + esc(fmtD(b[0])) + '</td><td>' + esc(b[1]) + '</td><td>' + esc(b[2]) + '</td></tr>').join('') + '</table></div></div>' : '';
+  return '<div class="mcards">' + cards + '</div>' + bpT;
+}
+
+// ───────── tab 4: ROCF ─────────
+function rocfHtml() {
+  const all = D.data.forms, f = D.f;
+  if (!all.length) return '<div class="card empty">No ROCF in this period.</div>';
+  const states = ['Not printed', 'Waiting scan', 'Reprint', 'Signed'], label = { 'Not printed': 'Not printed yet', 'Waiting scan': 'Printed, waiting signed scan', Reprint: 'Revised after printing', Signed: 'Signed (closed)' };
+  const cnt = s => all.filter(x => x.state === s).length;
+  const tiles = '<div class="kpis">' + states.map(s => '<div class="kpi ' + (s === 'Signed' ? 'good' : cnt(s) ? 'warn' : '') + '"><div class="l">' + esc(label[s]) + '</div><div class="v">' + cnt(s) + '</div><div class="s">ROCF</div></div>').join('') + '</div>';
+  const defs = {}; all.forEach(x => defCounts(x.defects, defs));
+  const top = Object.keys(defs).sort((a, b) => defs[b] - defs[a]);
+  const g = {}; all.forEach(x => { const k = x.code; g[k] = g[k] || { n: 0, qty: 0 }; g[k].n++; g[k].qty += Number(x.qty) || 0; });
+  const models = Object.keys(g).sort((a, b) => g[b].n - g[a].n);
+  const charts = '<div class="grid"><div class="card"><h2>Top rework defects <small>ROCF marks, all revisions</small></h2>' +
+    (top.slice(0, 12).map(k => bar(k, defs[k], defs[top[0]], defs[k], '#d97706')).join('') || '<div class="muted">No defects named.</div>') + '</div>' +
+    '<div class="card"><h2>ROCF by model <small>forms · pcs to rework</small></h2>' +
+    models.map(m => bar(m, g[m].n, g[models[0]].n, g[m].n + (g[m].qty ? ' · ' + g[m].qty + ' pcs' : ''), '#1f6feb')).join('') + '</div></div>';
+  const list = all.filter(x => f.state === 'All' || x.state === f.state).sort((a, b) => nat(b.date, a.date) || nat(b.no, a.no));
+  const table = '<div class="card"><div class="filters"><h2 style="margin:0;flex:1">ROCF forms</h2>' + sel('state', 'All states', states) + '</div><div class="tw"><table><tr><th>ROCF</th><th>Date</th><th>MC</th><th>Model</th><th>Cavity</th><th>Lot</th><th class="n">Rev</th><th class="n">Qty</th><th class="n">○</th><th class="n">★</th><th>Defects</th><th>State</th></tr>' +
+    list.map(x => '<tr><td><b>' + esc(x.no) + '</b></td><td>' + cdot(x.commodity) + esc(fmtD(x.date)) + '</td><td>' + esc(x.machine) + '</td><td>' + esc(x.code) + '</td><td>' + esc(x.cavity) +
+      '</td><td>' + esc(x.lot) + '</td><td class="n">' + esc(x.rev) + '</td><td class="n">' + esc(x.qty) + '</td><td class="n">' + esc(x.marksO) + '</td><td class="n">' + esc(x.marksS) +
+      '</td><td>' + esc(x.defects) + '</td><td><span class="tag st-' + esc(String(x.state).replace(/\s+/g, '-')) + '">' + esc(x.state) + '</span></td></tr>').join('') + '</table></div></div>';
+  return tiles + charts + table;
+}
+</script>
+</body>
+</html>
