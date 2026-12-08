@@ -238,7 +238,7 @@ function logsHtml() {
     (!q || [r.lot, r.code, r.machine, r.cavity, r.inspector, r.defects, r.rocfNo].join(' ').toLowerCase().indexOf(q) >= 0))
     .sort((a, b) => nat(b.date, a.date) || nat(b.shift, a.shift) || nat(a.machine, b.machine) || nat(a.cavity, b.cavity));
   const rows = list.slice(0, D.limit).map(r => '<tr><td>' + cdot(r.commodity) + esc(fmtD(r.date)) + '</td><td>' + esc(r.shift) + '</td><td>' + esc(r.machine) + '</td><td>' + esc(r.code) +
-    '</td><td>' + esc(r.cavity) + '</td><td>' + esc(r.lot) + '</td><td>' + typeTag(r) + '</td><td class="n">' + esc(r.checks) + (r.lotStatus === 'Open' ? ' <span class="tag open">open</span>' : '') +
+    '</td><td>' + esc(r.cavity) + '</td><td>' + esc(r.lot) + '</td><td>' + typeTag(r) + '</td><td class="n">' + esc(r.checks) + (r.lotStatus && r.lotStatus !== 'Done' ? ' <span class="tag open">' + esc(String(r.lotStatus).toLowerCase()) + '</span>' : '') +
     '</td><td>' + resTag(r) + '</td><td class="n">' + (Number(r.total) || 0) + '</td><td>' + esc(r.defects || '') + '</td><td>' + esc(r.inspector) + '</td><td>' + esc(r.rocfNo || '') + '</td></tr>').join('');
   return '<div class="card"><div class="filters">' +
     '<input data-f="q" placeholder="Search lot, model, MC, cavity, defect, inspector…" style="flex:1 1 220px" value="' + esc(f.q) + '">' +
