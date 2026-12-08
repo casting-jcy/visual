@@ -24,6 +24,11 @@
   .box img { width: 96px; height: 96px; border-radius: 12px; }
   .box h1 { font-size: 22px; margin: 16px 0 6px; }
   .box a { display: inline-block; margin-top: 16px; background: #178148; color: #fff; text-decoration: none; padding: 14px 28px; border-radius: 10px; font-weight: bold; font-size: 17px; }
+  #retry { position: fixed; inset: 0; z-index: 9; display: none; }
+  #retry.open { display: flex; }
+  #retry .box a, #retry .box button { display: inline-block; margin: 10px 6px 0; border: 0; cursor: pointer; background: #178148; color: #fff; text-decoration: none; padding: 14px 22px; border-radius: 10px; font-weight: bold; font-size: 17px; font-family: Arial, sans-serif; }
+  #retry .box a { background: #fff; color: #0f2a5f; }
+  #retry p { max-width: 420px; font-size: 15px; line-height: 1.4; margin: 6px 0; }
   #scan { position: fixed; inset: 0; z-index: 10; background: #000; display: none; flex-direction: column; font-family: Arial, sans-serif; color: #fff; }
   #scan.open { display: flex; }
   #scan video { flex: 1; min-height: 0; width: 100%; object-fit: cover; }
@@ -56,6 +61,31 @@
       fr.allow = 'camera; microphone; clipboard-read; clipboard-write; fullscreen';
       fr.src = EXEC + location.search;
       document.body.appendChild(fr);
+      // ── watchdog (2026-12-08, users saw "script.google.com refused to connect"): when Google answers with its own error
+      // page (busy / too many users at once) the frame stays broken. The app says "vi-ready" (or asks for its login) when
+      // it opens; no word 25 s after the frame loaded → reload it once by itself, then show Try again / Open directly.
+      var wd = { alive: false, tries: 0, timer: 0, el: null };
+      function wdShow(on) {
+        if (!wd.el) {
+          wd.el = document.createElement('div'); wd.el.id = 'retry';
+          wd.el.innerHTML = '<div class="box" style="width:100%;background:#0f2a5f"><img src="icon.png" alt="JCY"><h1>The app did not open</h1>' +
+            '<p>Google did not answer (busy or the network dropped). Nothing you saved is lost.</p>' +
+            '<div><button type="button">Try again</button><a href="' + EXEC + location.search + '">Open directly</a></div></div>';
+          wd.el.querySelector('button').onclick = function () { wd.tries = 0; wdShow(false); wdReload(); };
+          document.body.appendChild(wd.el);
+        }
+        wd.el.classList.toggle('open', on);
+      }
+      function wdReload() { wd.alive = false; fr.src = EXEC + location.search; }
+      wd.timer = setTimeout(function () { if (!wd.alive) wdShow(true); }, 60000);   // frame never finished loading (network)
+      fr.addEventListener('load', function () {
+        clearTimeout(wd.timer);
+        if (wd.alive) return;
+        wd.timer = setTimeout(function () {
+          if (wd.alive) return;
+          if (wd.tries++ < 1) wdReload(); else wdShow(true);
+        }, 25000);
+      });
       // ── lot QR scan (2026-12-02): the camera cannot open inside Google's app frame, so the app asks this page to scan
       // (vi-scan-open → vi-scan-ok at once, then vi-scan-result {text} or vi-scan-cancel).
       var scan = { el: null, stream: null, timer: 0, src: null, org: '', det: null, jsqr: null };
@@ -135,6 +165,7 @@
       var appOrigin =/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
       window.addEventListener('message', function (e) {
         if (!appOrigin.test(e.origin) || !e.data || typeof e.data !== 'object') return;
+        wd.alive = true; clearTimeout(wd.timer); if (wd.el) wdShow(false);   // the app is running
         try {
           if (e.data.type === 'vi-token-get') {
             e.source.postMessage({ type: 'vi-token', token: localStorage.getItem(KEY) || '' }, e.origin);
